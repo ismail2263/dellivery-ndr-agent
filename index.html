@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>NDR rescue desk</title>
+<style>body{margin:0;font:15px/1.5 "Noto Sans",system-ui;background:#eef1f4;color:#17212b}header{background:#12343b;color:#fff;padding:12px 16px}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:12px}#list{flex:1 1 280px;max-height:75vh;overflow:auto}#chat{flex:2 1 340px}
+.r{background:#fff;border-bottom:1px solid #d5dde3;padding:8px;cursor:pointer;width:100%;text-align:left;border-width:0 0 1px;font:inherit}
+#log{height:60vh;overflow:auto;background:#fff;padding:12px}p{margin:6px 0;padding:6px 10px;border-radius:8px;background:#e8ecef;width:fit-content;max-width:85%}
+p.agent,p.human{margin-left:auto;background:#d8f3dc}input,select,button{font:inherit;padding:8px}</style>
+<header><b>NDR rescue desk</b> <span id=m></span></header>
+<main><div id=list><select id=f><option value="">All statuses<option>open<option>human<option>resolved<option>closed<option>opted_out</select><div id=rows></div></div>
+<div id=chat><div id=log></div><input id=t placeholder="Type a message"> <button id=sc>Send as customer</button> <button id=so>Send as desk</button> <button id=tk>Take over</button></div></main>
+<script>
+const $=i=>document.getElementById(i);let tok=prompt('Ops token'),cur;
+const api=(u,b)=>fetch(u,{method:b?'POST':'GET',headers:{'x-ops-token':tok,'content-type':'application/json'},body:b&&JSON.stringify(b)}).then(r=>r.json());
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;e.className=cls||'';return e}
+async function load(){const d=await api('/api/ops/conversations');if(!d.items)return;const x=d.metrics;
+$('m').textContent=` Contacted ${x.contacted}, resolved ${x.resolved}, rescued ${x.rescued_pct}%, median ${x.median_min} min`;
+$('rows').replaceChildren(...d.items.filter(c=>!$('f').value||c.status==$('f').value).map(c=>{const b=el('button',`${c.awb} ${c.brand}: ${c.status} (${c.reason})`,'r');b.onclick=()=>{cur=c.id;load()};return b}));
+const c=d.items.find(c=>c.id==cur);if(c)$('log').replaceChildren(...c.timeline.map(e=>el('p',new Date(e.at*1000).toLocaleTimeString()+' '+e.who+': '+e.text,e.who)))}
+async function send(u){if(!cur)return;await api(u,{text:$('t').value});$('t').value='';load()}
+$('sc').onclick=()=>send('/api/chat/'+cur);$('so').onclick=()=>send(`/api/ops/${cur}/send`);
+$('tk').onclick=async()=>{await api(`/api/ops/${cur}/takeover`,{});load()};$('f').onchange=load;load();setInterval(load,4000);
+</script>
